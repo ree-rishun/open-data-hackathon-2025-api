@@ -1,5 +1,7 @@
-import { Body, Controller, Post, Patch, Param } from '@nestjs/common';
-import { SessionsService } from '../services/sessions.service';
+import { Body, Controller, Post, Patch, Param, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { SessionsService, AnalysisResult } from '../services/sessions.service';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 
 @Controller('sessions')
 export class SessionsController {
@@ -27,9 +29,14 @@ export class SessionsController {
 
   // POST /sessions/:id/analyze 動画の分析
   @Post(':sessionId/analyze')
+  @UseInterceptors(FilesInterceptor('images', 100, { // 同じキー 'images' で複数
+    storage: memoryStorage(),              // file.buffer に入る
+    limits: { fileSize: 10 * 1024 * 1024 } // 10MB/枚 など
+  }))
   analyzeVideo(
     @Param('sessionId') sessionId: string,
-  ): string {
-    return this.sessionsService.analyzeVideo(sessionId);
+    @UploadedFiles() images: Express.Multer.File[],
+  ): Promise<AnalysisResult> {
+    return this.sessionsService.analyzeVideo(sessionId, images);
   }
 }
